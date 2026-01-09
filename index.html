@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能排班日历 Pro</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --bg-gradient: linear-gradient(135deg, #e0f2fe 0%, #f3e8ff 100%);
+            --shadow-card: 0 20px 60px rgba(0, 0, 0, 0.15);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: var(--bg-gradient);
+            min-height: 100vh;
+            padding: 1rem;
+            color: #374151;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 1.5rem;
+            box-shadow: var(--shadow-card);
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            min-height: 90vh;
+        }
+        
+        /* Header & Controls */
+        .header { text-align: center; margin-bottom: 2rem; }
+        .header h1 { font-size: 2rem; color: #1f2937; margin-bottom: 0.5rem; display: flex; align-items: center; justify-content: center; gap: 0.75rem; }
+        .controls { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem; }
+        
+        .btn { padding: 0.5rem 1rem; border: none; border-radius: 0.5rem; font-weight: 600; cursor: pointer; transition: all 0.2s; font-size: 0.9rem; }
+        .btn:active { transform: scale(0.95); }
+        .btn-view { background: #f3f4f6; color: #4b5563; }
+        .btn-view:hover { background: #e5e7eb; }
+        .btn-view.active { background: var(--primary); color: white; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3); }
+        
+        .navigation { display: flex; align-items: center; gap: 0.5rem; }
+        .nav-btn { background: #f3f4f6; width: 2.5rem; height: 2.5rem; display: flex; align-items: center; justify-content: center; border-radius: 0.5rem; }
+        .current-date { font-size: 1.25rem; font-weight: 700; min-width: 9rem; text-align: center; user-select: none; }
+        .btn-today { background: #10b981; color: white; margin-left: 0.5rem; }
+        .btn-reset { background: #ef4444; color: white; margin-left: auto; }
+
+        /* Stats Bar */
+        .stats-bar {
+            background: #f8fafc;
+            border-radius: 1rem;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            display: flex;
+            justify-content: space-around;
+            border: 1px solid #e2e8f0;
+        }
+        .stat-item { text-align: center; }
+        .stat-count { font-size: 1.25rem; font-weight: 800; display: block; }
+        .stat-label { font-size: 0.8rem; color: #64748b; }
+
+        /* Calendar Grid */
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.5rem; }
+        .week-header { text-align: center; font-weight: 600; color: #94a3b8; padding: 0.5rem; font-size: 0.9rem; }
+        
+        .day-cell {
+            border: 2px solid transparent;
+            border-radius: 0.75rem;
+            padding: 0.5rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+            min-height: 90px;
+            background: #fff;
+            border-color: #f1f5f9;
+        }
+        .day-cell:hover { box-shadow: 0 8px 16px rgba(0,0,0,0.08); transform: translateY(-2px); z-index: 10; border-color: var(--primary); }
+        .day-cell.today { box-shadow: 0 0 0 3px #fbbf24; border-color: #fbbf24; }
+        
+        /* Shift Styles */
+        .day-shift { background: #eff6ff; border-color: #bfdbfe; color: #1e40af; }
+        .night-shift { background: #faf5ff; border-color: #e9d5ff; color: #6b21a8; }
+        .rest { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+        
+        .day-number { font-weight: 700; margin-bottom: 0.25rem; }
+        .shift-content { display: flex; flex-direction: column; gap: 2px; }
+        .shift-badge { display: flex; align-items: center; gap: 4px; font-weight: 600; font-size: 0.85rem; }
+        .shift-time { font-size: 0.7rem; opacity: 0.8; }
+        
+        .adjusted-icon { position: absolute; top: 6px; right: 6px; font-size: 0.8rem; color: #f97316; }
+
+        /* Week & Day Views */
+        .week-view { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1rem; }
+        .week-cell { border: 2px solid #e2e8f0; border-radius: 1rem; padding: 1.5rem; text-align: center; cursor: pointer; transition: all 0.2s; }
+        .week-cell:hover { transform: translateY(-4px); box-shadow: 0 10px 20px rgba(0,0,0,0.1); }
+        .week-cell .shift-icon { font-size: 2.5rem; margin: 1rem 0; }
+        
+        .day-view-container { flex: 1; display: flex; align-items: center; justify-content: center; }
+        .day-card { width: 100%; max-width: 360px; padding: 3rem; border-radius: 2rem; text-align: center; border: 4px solid #e2e8f0; cursor: pointer; transition: 0.3s; }
+        .day-card:hover { transform: scale(1.02); box-shadow: 0 25px 50px rgba(0,0,0,0.15); }
+        .day-card .shift-icon { font-size: 5rem; margin: 1.5rem 0; }
+
+        /* Modal */
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 1000; backdrop-filter: blur(4px); align-items: center; justify-content: center; }
+        .modal.show { display: flex; }
+        .modal-content { background: white; border-radius: 1.5rem; padding: 2rem; width: 90%; max-width: 400px; box-shadow: 0 25px 50px rgba(0,0,0,0.25); animation: popIn 0.3s ease; }
+        @keyframes popIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        
+        .shift-option { width: 100%; padding: 1rem; margin-bottom: 0.75rem; border: 2px solid #e2e8f0; border-radius: 1rem; background: white; cursor: pointer; display: flex; align-items: center; gap: 1rem; transition: 0.2s; text-align: left; }
+        .shift-option:hover { border-color: var(--primary); transform: translateX(4px); }
+        .perm-option { background: #fff7ed; border-color: #fdba74; }
+        .perm-option:hover { border-color: #ea580c; }
+        
+        @media (max-width: 768px) {
+            .container { padding: 1rem; }
+            .day-cell { min-height: 70px; padding: 0.25rem; }
+            .shift-label, .shift-time { font-size: 0.65rem; }
+            .controls { flex-direction: column; }
+            .view-buttons, .navigation { width: 100%; justify-content: space-between; }
+            .calendar-grid { gap: 2px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1><span>🗓️</span> 智能排班日历 Pro</h1>
+        </div>
+
+        <div class="controls">
+            <div class="view-buttons">
+                <button class="btn btn-view" onclick="setViewMode('day')">日</button>
+                <button class="btn btn-view" onclick="setViewMode('week')">周</button>
+                <button class="btn btn-view active" onclick="setViewMode('month')">月</button>
+            </div>
+            <div class="navigation">
+                <button class="btn nav-btn" onclick="changeDate(-1)">◀</button>
+                <span class="current-date" id="currentDate"></span>
+                <button class="btn nav-btn" onclick="changeDate(1)">▶</button>
+                <button class="btn btn-today" onclick="goToToday()">今天</button>
+            </div>
+            <button class="btn btn-reset" onclick="resetData()">重置数据</button>
+        </div>
+
+        <div class="stats-bar" id="statsBar">
+            <div class="stat-item">
+                <span class="stat-count" style="color: #2563eb" id="statDay">0</span>
+                <span class="stat-label">白班</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-count" style="color: #9333ea" id="statNight">0</span>
+                <span class="stat-label">夜班</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-count" style="color: #059669" id="statRest">0</span>
+                <span class="stat-label">休息</span>
+            </div>
+        </div>
+
+        <div id="calendarView"></div>
+    </div>
+
+    <div class="modal" id="adjustModal">
+        <div class="modal-content">
+            <h3 style="margin-bottom: 1.5rem; font-size: 1.25rem;" id="modalTitle">调整班次</h3>
+            
+            <div id="step1">
+                <p style="color: #64748b; margin-bottom: 1rem;">选择该日的班次：</p>
+                <button class="shift-option day-shift" onclick="handleShiftSelect('DAY')">
+                    <span>☀</span> <div><b>白班</b> <div style="font-size:0.8em; opacity:0.7">09:00 - 21:00</div></div>
+                </button>
+                <button class="shift-option night-shift" onclick="handleShiftSelect('NIGHT')">
+                    <span>🌙</span> <div><b>夜班</b> <div style="font-size:0.8em; opacity:0.7">21:00 - 09:00</div></div>
+                </button>
+                <button class="shift-option rest" onclick="handleShiftSelect('REST')">
+                    <span>📅</span> <div><b>休息</b> <div style="font-size:0.8em; opacity:0.7">全天休息</div></div>
+                </button>
+                <button class="btn" style="width:100%; margin-top:0.5rem; background:#e2e8f0" onclick="closeModal()">取消</button>
+            </div>
+
+            <div id="step2" style="display:none;">
+                <p style="color: #64748b; margin-bottom: 1rem;">请确认调整范围：</p>
+                <button class="shift-option" onclick="commitAdjustment(false)">
+                    <span>⚡</span> <div><b>仅临时调整当天</b> <div style="font-size:0.8em; opacity:0.7">不影响后续排班循环</div></div>
+                </button>
+                <button class="shift-option perm-option" onclick="commitAdjustment(true)">
+                    <span>🔄</span> <div><b>永久调整循环</b> <div style="font-size:0.8em; opacity:0.7">从当天起重新开始循环</div></div>
+                </button>
+                <button class="btn" style="width:100%; margin-top:0.5rem; background:#e2e8f0" onclick="document.getElementById('step2').style.display='none'; document.getElementById('step1').style.display='block'">返回</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 配置常量
+        const CONFIG = {
+            startDate: new Date(2026, 0, 8), // 初始循环起点 (2026-01-08)
+            cyclePattern: ['DAY', 'NIGHT', 'REST', 'REST'], // 默认循环: 白 夜 休 休
+            shiftDefs: {
+                DAY: { label: '白班', time: '09:00-21:00', class: 'day-shift', icon: '☀' },
+                NIGHT: { label: '夜班', time: '21:00-09:00', class: 'night-shift', icon: '🌙' },
+                REST: { label: '休息', time: '休息日', class: 'rest', icon: '📅' }
+            }
+        };
+
+        // 状态变量
+        let state = {
+            currentDate: new Date(),
+            viewMode: 'month',
+            // 存储结构：key=日期字符串, value=shiftType (临时调整)
+            tempAdjustments: {}, 
+            // 存储结构：key=日期字符串, value=patternIndex (0-3) (该日期作为新循环的起点)
+            cycleResets: {} 
+        };
+
+        // 初始化
+        function init() {
+            loadData();
+            // 默认跳到今天
+            state.currentDate = new Date(); 
+            render();
+        }
+
+        // --- 数据持久化 ---
+        function loadData() {
+            const saved = localStorage.getItem('smartShiftData_v2');
+            if (saved) {
+                const parsed = JSON.parse(saved);
+                state.tempAdjustments = parsed.temp || {};
+                state.cycleResets = parsed.resets || {};
+            }
+        }
+
+        function saveData() {
+            localStorage.setItem('smartShiftData_v2', JSON.stringify({
+                temp: state.tempAdjustments,
+                resets: state.cycleResets
+            }));
+        }
+
+        function resetData() {
+            if(confirm('确定要重置所有手动调整的数据吗？回复到默认排班。')) {
+                state.tempAdjustments = {};
+                state.cycleResets = {};
+                saveData();
+                render();
+            }
+        }
+
+        // --- 核心算法：计算某日班次 ---
+        function getShiftForDate(targetDate) {
+            const dateKey = formatDateKey(targetDate);
+
+            // 1. 检查是否有临时调整
+            if (state.tempAdjustments[dateKey]) {
+                return { 
+                    type: state.tempAdjustments[dateKey], 
+                    isAdjusted: true, 
+                    isPerm: false 
+                };
+            }
+
+            // 2. 寻找最近的循环重置点（永久调班点）
+            let anchorDate = CONFIG.startDate;
+            let anchorIndex = 0; // 默认从 pattern[0] 开始
+
+            // 遍历所有重置点，找到在 targetDate 之前且最近的一个
+            const resetDates = Object.keys(state.cycleResets).sort();
+            for (let rDateStr of resetDates) {
+                const rDate = new Date(rDateStr);
+                if (rDate <= targetDate) {
+                    anchorDate = rDate;
+                    anchorIndex = CONFIG.cyclePattern.indexOf(state.cycleResets[rDateStr]);
+                }
+            }
+
+            // 3. 数学计算偏移量
+            // 计算相差天数 (target - anchor)
+            const diffTime = targetDate.getTime() - anchorDate.getTime();
+            const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+            
+            // 加上 anchorIndex 修正初始相位
+            // 使用 modulo 运算处理循环，注意 JS 对负数取模的特性
+            const patternLen = CONFIG.cyclePattern.length;
+            let index = (diffDays + anchorIndex) % patternLen;
+            if (index < 0) index += patternLen;
+
+            return { 
+                type: CONFIG.cyclePattern[index], 
+                isAdjusted: !!state.cycleResets[dateKey], // 标记该天是否是重置点
+                isPerm: !!state.cycleResets[dateKey]
+            };
+        }
+
+        // --- 视图渲染 ---
+        function render() {
+            updateHeader();
+            const container = document.getElementById('calendarView');
+            let html = '';
+            let dateList = []; // 用于统计
+
+            if (state.viewMode === 'month') {
+                const { html: mHtml, days } = renderMonth();
+                html = mHtml;
+                dateList = days;
+            } else if (state.viewMode === 'week') {
+                const { html: wHtml, days } = renderWeek();
+                html = wHtml;
+                dateList = days;
+            } else {
+                const { html: dHtml, days } = renderDay();
+                html = dHtml;
+                dateList = days;
+            }
+
+            container.innerHTML = html;
+            updateStats(dateList);
+        }
+
+        function updateStats(dateList) {
+            let counts = { DAY: 0, NIGHT: 0, REST: 0 };
+            dateList.forEach(d => {
+                const shift = getShiftForDate(d);
+                if (counts[shift.type] !== undefined) counts[shift.type]++;
+            });
+            
+            // 简单的动画效果
+            animateValue("statDay", counts.DAY);
+            animateValue("statNight", counts.NIGHT);
+            animateValue("statRest", counts.REST);
+        }
+
+        function animateValue(id, value) {
+            const obj = document.getElementById(id);
+            obj.innerText = value;
+            // 如果需要更复杂的数字滚动动画可以在这里加
+        }
+
+        function renderMonth() {
+            const year = state.currentDate.getFullYear();
+            const month = state.currentDate.getMonth();
+            const firstDay = new Date(year, month, 1);
+            const lastDay = new Date(year, month + 1, 0);
+            const daysInMonth = lastDay.getDate();
+            const startDayOfWeek = firstDay.getDay(); // 0 is Sunday
+            
+            let html = '<div class="calendar-grid">';
+            const headers = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+            headers.forEach(h => html += `<div class="week-header">${h}</div>`);
+
+            // 空白填充
+            for (let i = 0; i < startDayOfWeek; i++) html += '<div></div>';
+
+            const todayKey = formatDateKey(new Date());
+            let daysRendered = [];
+
+            for (let d = 1; d <= daysInMonth; d++) {
+                const date = new Date(year, month, d);
+                const dateKey = formatDateKey(date);
+                const shift = getShiftForDate(date);
+                const def = CONFIG.shiftDefs[shift.type];
+                const isToday = dateKey === todayKey ? 'today' : '';
+                const adjustIcon = shift.isAdjusted ? `<div class="adjusted-icon">${shift.isPerm ? '🔄' : '⚡'}</div>` : '';
+
+                daysRendered.push(date);
+
+                html += `
+                <div class="day-cell ${def.class} ${isToday}" onclick="openModal('${dateKey}')">
+                    ${adjustIcon}
+                    <div class="day-number">${d}</div>
+                    <div class="shift-content">
+                        <div class="shift-badge">
+                            <span>${def.icon}</span>
+                            <span>${def.label}</span>
+                        </div>
+                        <div class="shift-time">${def.time}</div>
+                    </div>
+                </div>`;
+            }
+            html += '</div>';
+            return { html, days: daysRendered };
+        }
+
+        function renderWeek() {
+            const start = new Date(state.currentDate);
+            start.setDate(start.getDate() - start.getDay()); // 回到周日
+            
+            let html = '<div class="week-view">';
+            let daysRendered = [];
+            const todayKey = formatDateKey(new Date());
+
+            for (let i = 0; i < 7; i++) {
+                const date = new Date(start);
+                date.setDate(start.getDate() + i);
+                const dateKey = formatDateKey(date);
+                const shift = getShiftForDate(date);
+                const def = CONFIG.shiftDefs[shift.type];
+                const isToday = dateKey === todayKey ? 'today' : '';
+                const adjustIcon = shift.isAdjusted ? `<div class="adjusted-icon">${shift.isPerm ? '🔄' : '⚡'}</div>` : '';
+
+                daysRendered.push(date);
+
+                html += `
+                <div class="week-cell ${def.class} ${isToday}" onclick="openModal('${dateKey}')">
+                    ${adjustIcon}
+                    <div style="font-size:1.5rem; font-weight:700; margin-bottom:0.5rem">${date.getDate()}</div>
+                    <div style="color:#64748b; margin-bottom:1rem">周${['日','一','二','三','四','五','六'][date.getDay()]}</div>
+                    <div class="shift-icon">${def.icon}</div>
+                    <div style="font-weight:700; margin-bottom:0.5rem">${def.label}</div>
+                    <div style="font-size:0.8rem; opacity:0.8">${def.time}</div>
+                </div>`;
+            }
+            html += '</div>';
+            return { html, days: daysRendered };
+        }
+
+        function renderDay() {
+            const date = state.currentDate;
+            const dateKey = formatDateKey(date);
+            const shift = getShiftForDate(date);
+            const def = CONFIG.shiftDefs[shift.type];
+            const adjustBadge = shift.isAdjusted ? 
+                `<div style="margin-top:1rem; color:#f97316; font-weight:600">
+                    ${shift.isPerm ? '🔄 永久调班起点' : '⚡ 临时调班'}
+                </div>` : '';
+
+            let html = `
+            <div class="day-view-container">
+                <div class="day-card ${def.class}" onclick="openModal('${dateKey}')">
+                    <div style="font-size:4rem; font-weight:800; line-height:1">${date.getDate()}</div>
+                    <div style="font-size:1.2rem; color:#64748b; margin-bottom:2rem">
+                        ${date.getFullYear()}年${date.getMonth()+1}月 ${['周日','周一','周二','周三','周四','周五','周六'][date.getDay()]}
+                    </div>
+                    <div class="shift-icon">${def.icon}</div>
+                    <div style="font-size:2rem; font-weight:800">${def.label}</div>
+                    <div style="font-size:1.2rem; margin-top:0.5rem; opacity:0.8">${def.time}</div>
+                    ${adjustBadge}
+                </div>
+            </div>`;
+            return { html, days: [date] };
+        }
+
+        // --- 交互逻辑 ---
+        let pendingDate = null;
+        let pendingType = null;
+
+        function openModal(dateKey) {
+            pendingDate = dateKey;
+            const d = new Date(dateKey);
+            document.getElementById('modalTitle').innerText = `调整 ${d.getMonth()+1}月${d.getDate()}日 班次`;
+            document.getElementById('adjustModal').classList.add('show');
+            document.getElementById('step1').style.display = 'block';
+            document.getElementById('step2').style.display = 'none';
+        }
+
+        function closeModal() {
+            document.getElementById('adjustModal').classList.remove('show');
+            pendingDate = null;
+            pendingType = null;
+        }
+
+        function handleShiftSelect(type) {
+            const currentShift = getShiftForDate(new Date(pendingDate));
+            if (currentShift.type === type && !currentShift.isAdjusted) {
+                closeModal();
+                return;
+            }
+            pendingType = type;
+            // 进入第二步：选择是临时还是永久
+            document.getElementById('step1').style.display = 'none';
+            document.getElementById('step2').style.display = 'block';
+        }
+
+        function commitAdjustment(isPermanent) {
+            if (isPermanent) {
+                // 永久调班：在该日期设置一个新的循环起点
+                // 如果用户选了“夜班”，那么这天就变成夜班，且之后按照 夜-休-休-白 的顺序走
+                // 我们只需要记录：这个日期 对应 选定的班次类型
+                // 删除当天的临时调整，因为永久覆盖了
+                delete state.tempAdjustments[pendingDate];
+                state.cycleResets[pendingDate] = pendingType;
+                
+                // 清理：如果这个日期之后还有更旧的reset点（不太可能，但为了逻辑严谨），保留最新的
+                // 这里我们简化处理，只要记录即可
+            } else {
+                // 临时调班
+                state.tempAdjustments[pendingDate] = pendingType;
+                // 如果这天原本有永久调班记录，临时调整优先级更高？
+                // 逻辑上：临时调整应该覆盖循环计算。
+                // 但如果用户想“取消”永久调班回到默认循环怎么办？目前只能通过“重置”按钮。
+            }
+            
+            saveData();
+            closeModal();
+            render();
+        }
+
+        // --- 辅助功能 ---
+        function setViewMode(mode) {
+            state.viewMode = mode;
+            document.querySelectorAll('.btn-view').forEach(b => b.classList.remove('active'));
+            event.target.classList.add('active');
+            render();
+        }
+
+        function changeDate(dir) {
+            const d = state.currentDate;
+            if (state.viewMode === 'month') d.setMonth(d.getMonth() + dir);
+            else if (state.viewMode === 'week') d.setDate(d.getDate() + dir * 7);
+            else d.setDate(d.getDate() + dir);
+            state.currentDate = new Date(d);
+            render();
+        }
+
+        function goToToday() {
+            state.currentDate = new Date();
+            render();
+        }
+
+        function updateHeader() {
+            const d = state.currentDate;
+            let str = `${d.getFullYear()}年${d.getMonth() + 1}月`;
+            if (state.viewMode === 'day') str += `${d.getDate()}日`;
+            document.getElementById('currentDate').innerText = str;
+        }
+
+        function formatDateKey(date) {
+            return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+        }
+
+        // 启动
+        init();
+    </script>
+</body>
+</html>
